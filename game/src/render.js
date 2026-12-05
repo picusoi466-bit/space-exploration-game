@@ -3,6 +3,7 @@
 
 import { WORLD, VIEW, SHIP, COLORS, CARGO_TARGET } from './config.js';
 import { chartedCount, formatTime } from './world.js';
+import { drawParticles, drawPopups } from './effects.js';
 
 const FONT = (px, weight = 600) => `${weight} ${px}px "Segoe UI", system-ui, -apple-system, sans-serif`;
 
@@ -19,6 +20,22 @@ function roundRect(ctx, x, y, w, h, r) {
 function drawBackground(ctx, world, cam, t) {
   ctx.fillStyle = '#05070f';
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+
+  // A distant sun, low and bright on the Reach's edge.
+  const sunX = 3850 - cam.x * 0.12;
+  const sunY = 260 - cam.y * 0.12;
+  if (sunX > -300 && sunX < VIEW.width + 300 && sunY > -300 && sunY < VIEW.height + 300) {
+    const sun = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, 260);
+    sun.addColorStop(0, 'rgba(255, 236, 180, 0.5)');
+    sun.addColorStop(0.25, 'rgba(255, 200, 110, 0.16)');
+    sun.addColorStop(1, 'rgba(255, 200, 110, 0)');
+    ctx.fillStyle = sun;
+    ctx.fillRect(sunX - 260, sunY - 260, 520, 520);
+    ctx.fillStyle = '#fff3cf';
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 13, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Nebula washes, slow and deep.
   for (const neb of world.nebulae) {
@@ -46,6 +63,18 @@ function drawBackground(ctx, world, cam, t) {
     ctx.beginPath();
     ctx.arc(sx, sy, star.r, 0, Math.PI * 2);
     ctx.fill();
+    // The brightest stars sparkle with a four-point cross.
+    if (star.layer === 2 && star.r > 1.5) {
+      ctx.strokeStyle = 'rgba(207, 224, 255, 0.8)';
+      ctx.lineWidth = 1;
+      const s = star.r * 4;
+      ctx.beginPath();
+      ctx.moveTo(sx - s, sy);
+      ctx.lineTo(sx + s, sy);
+      ctx.moveTo(sx, sy - s);
+      ctx.lineTo(sx, sy + s);
+      ctx.stroke();
+    }
   }
   ctx.globalAlpha = 1;
 }
@@ -179,7 +208,65 @@ function drawSite(ctx, site, cam, t) {
       ctx.fill();
     }
   }
+
+  // Living surface detail: embers, spores and glints that move with time.
+  if (site.detail === 'lava') {
+    ctx.fillStyle = 'rgba(255, 214, 120, 0.9)';
+    for (let i = 0; i < 4; i++) {
+      const ex = sx - site.radius * 0.5 + i * site.radius * 0.28;
+      const ey = sy + Math.sin(t * 2.2 + i * 1.9) * site.radius * 0.3;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 2.5 + Math.sin(t * 3 + i) * 1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (site.detail === 'jungle') {
+    ctx.fillStyle = 'rgba(190, 255, 170, 0.55)';
+    for (let i = 0; i < 5; i++) {
+      const px = sx - site.radius * 0.6 + ((t * 12 + i * 47) % (site.radius * 1.2));
+      const py = sy - site.radius * 0.4 + Math.sin(t * 1.4 + i * 2.1) * site.radius * 0.35;
+      ctx.beginPath();
+      ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (site.detail === 'ice') {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 3; i++) {
+      const gx = sx - site.radius * 0.4 + i * site.radius * 0.4;
+      const gy = sy + Math.sin(i * 2.4) * site.radius * 0.3;
+      const gl = 5 + 3 * Math.sin(t * 2 + i * 1.3);
+      ctx.beginPath();
+      ctx.moveTo(gx - gl, gy);
+      ctx.lineTo(gx + gl, gy);
+      ctx.moveTo(gx, gy - gl);
+      ctx.lineTo(gx, gy + gl);
+      ctx.stroke();
+    }
+  } else if (site.detail === 'desert') {
+    ctx.fillStyle = 'rgba(60, 25, 5, 0.3)';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + site.radius * 0.55, site.radius * 0.9, site.radius * 0.35, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (site.detail === 'crystal') {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + t * 0.15;
+      ctx.beginPath();
+      ctx.arc(sx + Math.cos(a) * site.radius * 0.3, sy + Math.sin(a) * site.radius * 0.3, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   ctx.restore();
+
+  // Atmosphere rim, a soft ring of light hugging the planet's edge.
+  const rim = ctx.createRadialGradient(sx, sy, site.radius * 0.8, sx, sy, site.radius * 1.28);
+  rim.addColorStop(0, site.mid + '00');
+  rim.addColorStop(0.65, site.mid + '30');
+  rim.addColorStop(1, site.mid + '00');
+  ctx.fillStyle = rim;
+  ctx.beginPath();
+  ctx.arc(sx, sy, site.radius * 1.28, 0, Math.PI * 2);
+  ctx.fill();
 
   // Halo's rings, drawn over the body.
   if (site.detail === 'rings') {
@@ -199,21 +286,27 @@ function drawSite(ctx, site, cam, t) {
     ctx.restore();
   }
 
-  // Label + charted tick, clamped so it never slides under the top bar.
-  ctx.font = FONT(15, 700);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = site.charted ? COLORS.gold : 'rgba(238, 243, 255, 0.85)';
-  const labelX = Math.max(90, Math.min(VIEW.width - 90, sx));
-  const labelY = Math.min(VIEW.height - 26, Math.max(70, sy - site.radius - (site.detail === 'rings' ? 26 : 12)));
-  ctx.fillText((site.charted ? '✓ ' : '◇ ') + site.name, labelX, labelY);
-  if (site.charted) {
-    ctx.font = FONT(11, 600);
-    ctx.fillStyle = 'rgba(255, 210, 122, 0.8)';
-    ctx.fillText(site.find.toUpperCase(), labelX, labelY + 16);
+  // Label + charted tick, clamped so it never slides under the top bar —
+  // and only when the site itself is on screen, so a far planet's name
+  // never floats over the HUD or the log panel.
+  const onScreen = sx > -site.radius && sx < VIEW.width + site.radius &&
+    sy > -site.radius && sy < VIEW.height + site.radius;
+  if (onScreen) {
+    ctx.font = FONT(15, 700);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = site.charted ? COLORS.gold : 'rgba(238, 243, 255, 0.85)';
+    const labelX = Math.max(90, Math.min(VIEW.width - 90, sx));
+    const labelY = Math.min(VIEW.height - 26, Math.max(70, sy - site.radius - (site.detail === 'rings' ? 26 : 12)));
+    ctx.fillText((site.charted ? '✓ ' : '◇ ') + site.name, labelX, labelY);
+    if (site.charted) {
+      ctx.font = FONT(11, 600);
+      ctx.fillStyle = 'rgba(255, 210, 122, 0.8)';
+      ctx.fillText(site.find.toUpperCase(), labelX, labelY + 16);
+    }
   }
 }
 
-function drawShip(ctx, world, cam) {
+function drawShip(ctx, world, cam, t) {
   const ship = world.ship;
   const sx = ship.x - cam.x;
   const sy = ship.y - cam.y;
@@ -303,6 +396,16 @@ function drawShip(ctx, world, cam) {
     ctx.textAlign = 'center';
     ctx.fillStyle = COLORS.gold;
     ctx.fillText(`SCANNING ${site.name} ${Math.floor(site.scanProgress * 100)}%`, tx, ty + site.radius + 42);
+    // Expanding scan pulse rings, two waves chasing each other outward.
+    for (let i = 0; i < 2; i++) {
+      const phase = (t * 0.7 + i * 0.5) % 1;
+      const rr = site.radius + 18 + phase * 90;
+      ctx.strokeStyle = `rgba(255, 210, 122, ${0.55 * (1 - phase)})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(tx, ty, rr, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 }
@@ -423,14 +526,60 @@ function drawHud(ctx, world) {
     const w = ctx.measureText(world.toast).width + 36;
     const tx = (VIEW.width - w) / 2;
     ctx.fillStyle = 'rgba(20, 16, 4, 0.88)';
-    roundRect(ctx, tx, 66, w, 32, 6);
+    roundRect(ctx, tx, 96, w, 32, 6);
     ctx.fill();
     ctx.strokeStyle = COLORS.gold;
     ctx.stroke();
     ctx.textAlign = 'center';
     ctx.fillStyle = COLORS.gold;
-    ctx.fillText(world.toast, VIEW.width / 2, 87);
+    ctx.fillText(world.toast, VIEW.width / 2, 117);
     ctx.textAlign = 'left';
+  }
+
+  // Objective tracker, bottom centre above the hint line.
+  ctx.font = FONT(13, 800);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = COLORS.gold;
+  ctx.fillText(`◆  OBJECTIVE — Chart all 7 sites   •   Sites ${charted}/7   •   Cargo ${Math.floor(ship.cargo)}/${CARGO_TARGET}`, VIEW.width / 2, VIEW.height - 38);
+  ctx.textAlign = 'left';
+
+  // Guidance beacon: a gold arrow at the screen edge toward the nearest
+  // uncharted site, so the player always knows where to fly next.
+  if (world.screen === 'play') {
+    let target = null;
+    let best = Infinity;
+    for (const site of world.sites) {
+      if (site.charted) continue;
+      const d = Math.hypot(site.x - ship.x, site.y - ship.y);
+      if (d < best) { best = d; target = site; }
+    }
+    if (target) {
+      const cam = cameraFor(world);
+      const tx = target.x - cam.x;
+      const ty = target.y - cam.y;
+      if (tx < 40 || tx > VIEW.width - 40 || ty < 90 || ty > VIEW.height - 40) {
+        const ang = Math.atan2(ty - VIEW.height / 2, tx - VIEW.width / 2);
+        const ax = VIEW.width / 2 + Math.cos(ang) * (VIEW.width / 2 - 70);
+        const ay = Math.max(120, Math.min(VIEW.height - 130, VIEW.height / 2 + Math.sin(ang) * (VIEW.height / 2 - 70)));
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(ang);
+        ctx.fillStyle = COLORS.gold;
+        ctx.beginPath();
+        ctx.moveTo(16, 0);
+        ctx.lineTo(-10, -10);
+        ctx.lineTo(-4, 0);
+        ctx.lineTo(-10, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        ctx.font = FONT(12, 800);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = COLORS.gold;
+        ctx.fillText(`NEXT: ${target.name}`, ax, ay - 22);
+        ctx.textAlign = 'left';
+      }
+    }
   }
 
   // Autopilot / scan hints, bottom centre.
@@ -466,16 +615,22 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
   ctx.fillText(line, x, ly);
 }
 
-function overlay(ctx, title, lines, accent, prompt = '—  PRESS ENTER OR CLICK TO LAUNCH  —') {
+function overlay(ctx, title, lines, accent, prompt = '—  PRESS ENTER OR CLICK TO LAUNCH  —', accentLine = '') {
   ctx.fillStyle = 'rgba(4, 7, 15, 0.72)';
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   ctx.textAlign = 'center';
   ctx.font = FONT(46, 800);
   ctx.fillStyle = COLORS.ink;
   ctx.fillText(title, VIEW.width / 2, 250);
+  let y = 300;
+  if (accentLine) {
+    ctx.font = FONT(18, 800);
+    ctx.fillStyle = COLORS.gold;
+    ctx.fillText(accentLine, VIEW.width / 2, y);
+    y += 38;
+  }
   ctx.font = FONT(17, 600);
   ctx.fillStyle = COLORS.dim;
-  let y = 300;
   for (const line of lines) {
     ctx.fillText(line, VIEW.width / 2, y);
     y += 30;
@@ -494,7 +649,7 @@ function drawScreen(ctx, world) {
       '',
       'WASD / ARROWS — thrust      SPACE — scan a site      CLICK — set a course',
       'P — pause      R — restart      Fuel burns as you thrust; HALO and FROST refuel you.',
-    ], COLORS.gold);
+    ], COLORS.gold, undefined, '◆  OBJECTIVE — Chart all 7 sites  •  Fill cargo to 60  ◆');
   } else if (world.screen === 'paused') {
     overlay(ctx, 'PAUSED', [
       'The Reach waits. Your charts are safe.',
@@ -570,7 +725,22 @@ export function render(ctx, world, t) {
     ctx.fill();
     ctx.restore();
   }
-  drawShip(ctx, world, cam);
+  drawShip(ctx, world, cam, t);
+  // Discovery flash: a gold ring still expanding from the latest chart.
+  if (world.flash) {
+    const age = world.time - world.flash.at;
+    if (age >= 0 && age < 1.2) {
+      const fx = world.flash.x - cam.x;
+      const fy = world.flash.y - cam.y;
+      ctx.strokeStyle = `rgba(255, 210, 122, ${0.6 * (1 - age / 1.2)})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 60 + age * 220, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  drawParticles(ctx, world, cam);
+  drawPopups(ctx, world, cam);
   drawHud(ctx, world);
   if (world.screen !== 'play') drawScreen(ctx, world);
 }

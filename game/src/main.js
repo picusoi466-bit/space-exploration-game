@@ -6,6 +6,7 @@ import { VIEW, SHIP, CARGO_TARGET } from './config.js';
 import { createWorld, updateWorld, addLog, showToast, missionComplete, chartedCount } from './world.js';
 import { createInput, bindInput, consumePress, clearPresses } from './input.js';
 import { render, cameraFor } from './render.js';
+import { addPopup } from './effects.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -86,6 +87,10 @@ function sceneCover() {
     site.charted = true;
     world.ship.cargo += site.yield;
     world.log.unshift({ t, text });
+    if (site.bonus && site.bonus.kind === 'cargo') {
+      world.ship.cargo += site.bonus.amount;
+      world.log.unshift({ t: t + 1, text: site.bonusText });
+    }
   };
   world.log = [];
   chart('ember', 93, 'Charted EMBER — Ferrite veins (+12 cargo)');
@@ -106,6 +111,10 @@ function sceneCover() {
   world.autopilot = { x: 620, y: 520, siteId: 'ember' };
   showToast(world, 'FROST charted! Cryo-ice cores.');
   world.toastUntil = world.time + 4;
+  // Discovery flash at EMBER, the visible destination planet; the cargo
+  // popup floats by the ship so it reads at a glance.
+  world.flash = { x: 620, y: 520, at: world.time };
+  addPopup(world, 1000, 720 - 34, '+12 CARGO', '#ffd27a');
 }
 
 function scenePlay() {
@@ -117,10 +126,12 @@ function scenePlay() {
     site.charted = true;
     world.ship.cargo += site.yield;
   }
+  world.ship.cargo += 4; // verdant spore bonus
   world.log = [
     { t: 318, text: 'Charted RUST — Buried relic fields (+8 cargo)' },
     { t: 240, text: 'Recovered a supply pod (+4 cargo).' },
     { t: 187, text: 'Charted FROST — Cryo-ice cores (+9 cargo)' },
+    { t: 141, text: 'Bonus find: spore samples (+4 cargo).' },
     { t: 140, text: 'Charted VERDANT — Xenospore cultures (+10 cargo)' },
     { t: 93, text: 'Charted EMBER — Ferrite veins (+12 cargo)' },
     { t: 46, text: 'Launched from the dock. The Reach awaits.' },
@@ -144,10 +155,12 @@ function sceneScan() {
     site.charted = true;
     world.ship.cargo += site.yield;
   }
+  world.ship.cargo += 4; // verdant spore bonus
   world.log = [
     { t: 402, text: 'Charted HALO — Ring ice harvest (+7 cargo)' },
     { t: 318, text: 'Charted RUST — Buried relic fields (+8 cargo)' },
     { t: 187, text: 'Charted FROST — Cryo-ice cores (+9 cargo)' },
+    { t: 141, text: 'Bonus find: spore samples (+4 cargo).' },
     { t: 140, text: 'Charted VERDANT — Xenospore cultures (+10 cargo)' },
     { t: 93, text: 'Charted EMBER — Ferrite veins (+12 cargo)' },
     { t: 46, text: 'Launched from the dock. The Reach awaits.' },
@@ -171,7 +184,7 @@ function sceneComplete() {
     site.charted = true;
     world.ship.cargo += site.yield;
   }
-  world.ship.cargo = 63;
+  world.ship.cargo = 83; // 63 yield + 20 cargo bonuses across the seven sites
   world.ship.x = 2100;
   world.ship.y = 1280;
   world.ship.fuel = 41;

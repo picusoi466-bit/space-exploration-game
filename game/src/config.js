@@ -29,6 +29,8 @@ export const SITES = [
     core: '#ff7a1a', mid: '#e63e12', rim: '#7a1500',
     detail: 'lava', yield: 12,
     find: 'Ferrite veins',
+    bonus: { kind: 'fuel', amount: 25 },
+    bonusText: 'Fuel cache recovered (+25 fuel).',
     blurb: 'Rivers of molten ferrite run under a cracked basalt crust.',
   },
   {
@@ -37,6 +39,8 @@ export const SITES = [
     core: '#7fe08a', mid: '#2f9e4f', rim: '#0c4a22',
     detail: 'jungle', yield: 10,
     find: 'Xenospore cultures',
+    bonus: { kind: 'cargo', amount: 4 },
+    bonusText: 'Bonus find: spore samples (+4 cargo).',
     blurb: 'A canopy world. Spore clouds drift for kilometres above the treeline.',
   },
   {
@@ -45,6 +49,8 @@ export const SITES = [
     core: '#dff4ff', mid: '#7cc4e8', rim: '#1d5f8a',
     detail: 'ice', yield: 9, refuel: true,
     find: 'Cryo-ice cores',
+    bonus: { kind: 'hull', amount: 15 },
+    bonusText: 'Ice-melt repairs (+15 hull).',
     blurb: 'Glacier plains hide cores of ancient ice — melt them for fuel.',
   },
   {
@@ -53,6 +59,8 @@ export const SITES = [
     core: '#f2c078', mid: '#c67a3a', rim: '#6e3410',
     detail: 'desert', yield: 8,
     find: 'Buried relic fields',
+    bonus: { kind: 'cargo', amount: 6 },
+    bonusText: 'Relic artifact recovered (+6 cargo).',
     blurb: 'Dune seas bury the ruins of a survey fleet that came before.',
   },
   {
@@ -61,6 +69,8 @@ export const SITES = [
     core: '#ffe9b0', mid: '#d9a441', rim: '#7a4d12',
     detail: 'rings', yield: 7, refuel: true,
     find: 'Ring ice harvest',
+    bonus: { kind: 'fuel', amount: 25 },
+    bonusText: 'Ring ice refined (+25 fuel).',
     blurb: 'A banded giant. Its rings are water ice — scoop it and refine fuel.',
   },
   {
@@ -69,6 +79,8 @@ export const SITES = [
     core: '#ffd27a', mid: '#b98a2e', rim: '#5c4312',
     detail: 'station', yield: 8,
     find: 'Salvaged star-charts',
+    bonus: { kind: 'cargo', amount: 4 },
+    bonusText: 'Chart archive bonus (+4 cargo).',
     blurb: 'A dark station, crew long gone, its chart archive still warm.',
   },
   {
@@ -77,6 +89,8 @@ export const SITES = [
     core: '#e6c8ff', mid: '#9a5fd0', rim: '#3d1a66',
     detail: 'crystal', yield: 9,
     find: 'Resonant crystals',
+    bonus: { kind: 'cargo', amount: 6 },
+    bonusText: 'Resonant crystal bonus (+6 cargo).',
     blurb: 'A field of singing crystal spires, grown in the vacuum.',
   },
 ];

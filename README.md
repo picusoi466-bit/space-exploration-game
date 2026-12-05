@@ -11,9 +11,14 @@ cargo hold to fill. Chart every site and bring the map home.
 ## The goal
 
 - **Chart all 7 sites** — hold SPACE near a site to scan it. Each charted site
-  adds its find to your cargo.
-- **Fill the hold to 60 cargo** — site yields plus recovered supply pods.
-- Chart all 7 and reach 60 cargo and the mission is complete.
+  adds its find to your cargo, plus a site-specific bonus: a fuel cache on
+  Ember and Halo, hull repairs on Frost, extra cargo finds on Verdant, Rust,
+  Cinder Station and the Shard.
+- **Fill the hold to 60 cargo** — site yields and bonuses plus recovered
+  supply pods.
+- Chart all 7 and reach 60 cargo and the mission is complete. A gold arrow at
+  the screen edge always points at the nearest uncharted site, and the
+  objective tracker under the HUD shows your progress at a glance.
 
 ## The seven sites
 
@@ -52,6 +57,7 @@ run `node serve.ts` and open http://localhost:8080.
 - `game/src/config.js` — tuning and the seven sites
 - `game/src/random.js` — seeded randomness for stars, nebulae, asteroids
 - `game/src/world.js` — physics, scanning, collisions, log, win/lose
+- `game/src/effects.js` — engine sparks, discovery bursts, floating popups
 - `game/src/input.js` — keyboard and mouse
 - `game/src/render.js` — all drawing: space, planets, ship, HUD, screens
 - `game/src/main.js` — loop, screens, click-to-course, screenshot scenes

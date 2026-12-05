@@ -3,6 +3,7 @@
 
 import { WORLD, SHIP, SITES, ASTEROID_COUNT, POD_COUNT, POD_CARGO, CARGO_TARGET } from './config.js';
 import { mulberry32, range } from './random.js';
+import { burst, addPopup, thrustPuff, updateEffects } from './effects.js';
 
 export function formatTime(seconds) {
   const m = Math.floor(seconds / 60);
@@ -85,6 +86,9 @@ export function createWorld(seed) {
     sites: SITES.map((s) => ({ ...s, charted: false, scanProgress: 0 })),
     stars, nebulae, asteroids, pods,
     trail: [],
+    particles: [],
+    popups: [],
+    flash: null, // { x, y, at } of the latest discovery, for the flash ring
     log: [{ t: 0, text: 'Launched from the dock. The Reach awaits.' }],
     toast: null,
     toastUntil: 0,
@@ -111,6 +115,32 @@ export function addLog(world, text) {
 export function showToast(world, text) {
   world.toast = text;
   world.toastUntil = world.time + 4;
+}
+
+// Chart a site: its yield, its site-specific bonus, log lines, a burst of
+// sparks, a floating popup and a flash ring. One place owns all of it, so
+// live play and the staged screenshot scenes chart a site the same way.
+export function chartSite(world, site) {
+  site.charted = true;
+  site.scanProgress = 0;
+  world.ship.cargo = Math.min(99, world.ship.cargo + site.yield);
+  world.stats.scans++;
+  addLog(world, `Charted ${site.name} — ${site.find} (+${site.yield} cargo)`);
+  showToast(world, `${site.name} charted! ${site.find}.`);
+  if (site.bonus) {
+    if (site.bonus.kind === 'fuel') world.ship.fuel = Math.min(100, world.ship.fuel + site.bonus.amount);
+    else if (site.bonus.kind === 'hull') world.ship.hull = Math.min(100, world.ship.hull + site.bonus.amount);
+    else world.ship.cargo = Math.min(99, world.ship.cargo + site.bonus.amount);
+    addLog(world, site.bonusText);
+  }
+  burst(world, site.x, site.y, site.mid);
+  addPopup(world, site.x, site.y - site.radius - 14, `+${site.yield} CARGO`, '#ffd27a');
+  world.flash = { x: site.x, y: site.y, at: world.time };
+  world.scanTarget = null;
+  if (missionComplete(world)) {
+    world.screen = 'complete';
+    addLog(world, 'Mission complete — the Reach is mapped and the hold is full.');
+  }
 }
 
 function nearestSite(world, x, y, extra) {
@@ -200,12 +230,14 @@ export function updateWorld(world, input, dt) {
   ship.x = Math.max(30, Math.min(WORLD.width - 30, ship.x));
   ship.y = Math.max(30, Math.min(WORLD.height - 30, ship.y));
 
-  // --- engine trail ---
+  // --- engine trail + thrust sparks ---
   if (thrusting) {
     world.trail.push({ x: ship.x, y: ship.y, a: ship.angle, life: 0.55 });
+    thrustPuff(world, ship.x, ship.y, ship.angle);
   }
   for (const p of world.trail) p.life -= dt;
   world.trail = world.trail.filter((p) => p.life > 0);
+  updateEffects(world, dt);
 
   // --- refuelling near Halo / Frost ---
   const near = nearestSite(world, ship.x, ship.y, SHIP.scanRange + 40);
@@ -279,19 +311,7 @@ export function updateWorld(world, input, dt) {
     world.scanTarget = inRange.site;
     if (input.scan) {
       inRange.site.scanProgress += dt / SHIP.scanHold;
-      if (inRange.site.scanProgress >= 1) {
-        inRange.site.charted = true;
-        inRange.site.scanProgress = 0;
-        ship.cargo = Math.min(99, ship.cargo + inRange.site.yield);
-        world.stats.scans++;
-        addLog(world, `Charted ${inRange.site.name} — ${inRange.site.find} (+${inRange.site.yield} cargo)`);
-        showToast(world, `${inRange.site.name} charted! ${inRange.site.find}.`);
-        world.scanTarget = null;
-        if (missionComplete(world)) {
-          world.screen = 'complete';
-          addLog(world, 'Mission complete — the Reach is mapped and the hold is full.');
-        }
-      }
+      if (inRange.site.scanProgress >= 1) chartSite(world, inRange.site);
     } else {
       inRange.site.scanProgress = Math.max(0, inRange.site.scanProgress - dt * 0.8);
     }
